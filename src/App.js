@@ -110,6 +110,7 @@ function App() {
                 <p style={{ fontSize: '0.75rem', color: '#888', margin: 0 }}>Admin</p>
               </div>
             </div>
+            <button type="button" className="burger-btn" aria-label="Menu" aria-expanded="false">☰</button>
             <nav className="side-nav">
               <button className="nav-btn active" data-page="overview">Overview</button>
               <button className="nav-btn" data-page="detailed">Detailed List</button>
@@ -181,7 +182,7 @@ function App() {
             <div id="detailed" className="page-content">
               <h2 style={{ marginBottom: '25px', fontWeight: 700 }}>Detailed Station List</h2>
               <div className="search-bar"><input type="text" id="searchInput" placeholder="Search by station name..." /></div>
-              <div className="data-table"><table><thead><tr><th>Status</th><th>Station Name</th><th>Water Level</th><th>Rain</th><th>Rise Rate (15 min)</th><th>Last Updated</th></tr></thead><tbody id="stationTableBody" /></table></div>
+              <div className="data-table"><table><thead><tr><th data-sort="status">Status</th><th data-sort="name">Station Name</th><th data-sort="level">Water Level</th><th data-sort="next">Next Flood Level</th><th data-sort="rain">Rain</th><th data-sort="rise">Rise Rate (15 min)</th><th data-sort="sensor">Sensor</th><th data-sort="updated">Last Updated</th></tr></thead><tbody id="stationTableBody" /></table></div>
             </div>
 
             <div id="mapView" className="page-content">
@@ -237,6 +238,7 @@ function App() {
                 <p style={{ fontSize: '0.75rem', color: '#888', margin: 0 }}>Super User</p>
               </div>
             </div>
+            <button type="button" className="burger-btn" aria-label="Menu" aria-expanded="false">☰</button>
             <nav className="side-nav">
               <button className="nav-btn active" data-page="superOverview">Overview</button>
               <button className="nav-btn" data-page="superStations">Detailed List</button>
@@ -275,7 +277,7 @@ function App() {
             <div id="superStations" className="page-content">
               <h2 style={{ marginBottom: '25px', fontWeight: 700 }}>Detailed Station List</h2>
               <div className="search-bar"><input type="text" id="superSearchInput" placeholder="Search by station name..." /></div>
-              <div className="data-table"><table><thead><tr><th>Status</th><th>Station Name</th><th>Water Level</th><th>Rain</th><th>Rise Rate (15 min)</th><th>Last Updated</th></tr></thead><tbody id="superStationTableBody" /></table></div>
+              <div className="data-table"><table><thead><tr><th data-sort="status">Status</th><th data-sort="name">Station Name</th><th data-sort="level">Water Level</th><th data-sort="next">Next Flood Level</th><th data-sort="rain">Rain</th><th data-sort="rise">Rise Rate (15 min)</th><th data-sort="sensor">Sensor</th><th data-sort="updated">Last Updated</th></tr></thead><tbody id="superStationTableBody" /></table></div>
             </div>
             <div id="superMapView" className="page-content">
               <h2 style={{ marginBottom: '25px', fontWeight: 700 }}>Palar Village - Flood Monitoring Map</h2>

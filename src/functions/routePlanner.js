@@ -3,6 +3,7 @@ import { esc } from './escape';
 import { stationLocations, STATUS_COLORS } from './palarMap';
 import { OFFLINE_AFTER_SEC } from './stationsData';
 import { buildZones, crossed, decodePolyline6, effectiveStatus, zonePolygon } from './routeLogic';
+import { evacSiteList } from './evacCenters';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const VALHALLA = process.env.REACT_APP_VALHALLA_URL || 'https://valhalla1.openstreetmap.de';
@@ -14,6 +15,16 @@ async function geocode(q) {
     const res = await fetch(`${NOMINATIM}?format=jsonv2&limit=5&countrycodes=ph&bounded=1&viewbox=${SEARCH_BOX}&q=${encodeURIComponent(q)}`);
     if (!res.ok) throw new Error(`Location search failed (${res.status})`);
     return (await res.json()).map(p => ({ name: p.display_name, lat: +p.lat, lng: +p.lon }));
+}
+
+// Evacuation sites and stations whose name matches come first (no network), then the address search.
+async function findPlaces(q, isSuper) {
+    const words = q.toLowerCase();
+    const local = [
+        ...evacSiteList(isSuper),
+        ...Object.values(stationLocations).filter(l => Number.isFinite(l.lat)).map(l => ({ name: `${l.name} (flood station)`, lat: l.lat, lng: l.lng }))
+    ].filter(p => p.name.toLowerCase().includes(words));
+    return local.concat(await geocode(q).catch(err => (local.length ? [] : Promise.reject(err))));
 }
 
 async function fetchRoute(from, to, exclude) {
@@ -31,7 +42,7 @@ async function fetchRoute(from, to, exclude) {
     return { path: decodePolyline6(leg.shape), km: body.trip.summary.length, sec: body.trip.summary.time, steps: leg.maneuvers };
 }
 
-export function initRoutePlanner(map) {
+export function initRoutePlanner(map, isSuper) {
     const mapEl = map.getContainer();
     const panel = document.createElement('div');
     panel.className = 'route-planner';
@@ -42,13 +53,62 @@ export function initRoutePlanner(map) {
         '<div class="rp-out" aria-live="polite"></div>';
     mapEl.parentElement.insertBefore(panel, mapEl);
     const q = (sel) => panel.querySelector(sel);
+
+    // Map / Route Planner tabs over the same map: the Map tab hides the planner boxes, the route line and its pins.
+    const tabs = document.createElement('div');
+    tabs.className = 'map-tabs';
+    tabs.innerHTML = '<button type="button" class="photo-btn" data-tab="map">Map</button><button type="button" class="photo-btn" data-tab="route">Route Planner</button>';
+    mapEl.parentElement.insertBefore(tabs, panel);
+
+    // Map tab: a place search that flies the map there and marks it
+    const mapSearch = document.createElement('div');
+    mapSearch.className = 'route-planner';
+    mapSearch.innerHTML = '<div class="rp-field"><input data-ms placeholder="Search a place - type it, press Enter" /><button type="button" data-ms-go>Search</button><div class="rp-list" data-ms-list></div></div>';
+    mapEl.parentElement.insertBefore(mapSearch, panel);
+    let searchPin = null;
+    let msFound = [];
+    const msInput = mapSearch.querySelector('[data-ms]'), msList = mapSearch.querySelector('[data-ms-list]');
+    const msSearch = async () => {
+        if (!msInput.value.trim()) return;
+        msList.textContent = 'Searching…';
+        try {
+            msFound = await findPlaces(msInput.value.trim(), isSuper);
+            msList.innerHTML = msFound.length ? msFound.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}</button>`).join('') : 'No places found in Taguig.';
+        } catch (err) { msList.textContent = err.message; }
+    };
+    msInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') msSearch(); });
+    mapSearch.querySelector('[data-ms-go]').addEventListener('click', msSearch);
+    msList.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-i]');
+        if (!b) return;
+        const p = msFound[+b.dataset.i];
+        msInput.value = p.name;
+        msList.innerHTML = '';
+        searchPin?.remove();
+        searchPin = new window.maplibregl.Marker({ color: '#7C3AED' }).setLngLat([p.lng, p.lat])
+            .setPopup(new window.maplibregl.Popup({ offset: 25 }).setText(p.name)).addTo(map);
+        map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 17) });
+    });
+
+    const showTab = (tab) => {
+        const route = tab === 'route';
+        panel.style.display = route ? '' : 'none';
+        mapSearch.style.display = route ? 'none' : '';
+        if (searchPin) searchPin.getElement().style.display = route ? 'none' : '';
+        tabs.querySelectorAll('button').forEach(b => { b.style.opacity = b.dataset.tab === tab ? 1 : 0.45; });
+        if (map.getLayer('route-line')) map.setLayoutProperty('route-line', 'visibility', route ? 'visible' : 'none');
+        Object.values(pins).forEach(p => { if (p) p.getElement().style.display = route ? '' : 'none'; });
+    };
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
     const out = q('.rp-out');
 
     const pts = { from: null, to: null };
     const pins = {};
     let seq = 0, routed = false, lastSig = '';
 
-    const whenReady = (fn) => (map.isStyleLoaded() ? fn() : map.once('load', fn));
+    // 'idle' rather than 'load': once the map has loaded, 'load' never fires again, so a call made while tiles
+    // were still loading used to wait forever (the flood circles around the stations never appeared).
+    const whenReady = (fn) => (map.isStyleLoaded() ? fn() : map.once('idle', fn));
     const setGeo = (id, features, layers) => whenReady(() => {
         const data = { type: 'FeatureCollection', features };
         if (map.getSource(id)) return map.getSource(id).setData(data);
@@ -122,7 +182,7 @@ export function initRoutePlanner(map) {
             if (!input.value.trim()) return;
             list.textContent = 'Searching…';
             try {
-                found = await geocode(input.value.trim());
+                found = await findPlaces(input.value.trim(), isSuper);
                 list.innerHTML = found.length ? found.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}</button>`).join('') : 'No places found in Taguig.';
             } catch (err) { list.textContent = err.message; }
         };
@@ -156,6 +216,14 @@ export function initRoutePlanner(map) {
         drawZones(zones);
         if (routed && pts.from && pts.to) plan({ fit: false, note: 'Flood conditions changed; route rechecked.' });
     };
+    // An evacuation site's "Route from / to here" button fills a box and switches to this tab
+    map._routeTo = (key, p) => {
+        setPoint(key, p);
+        q(`[data-rp="${key}"]`).value = p.name;
+        q(`[data-list="${key}"]`).innerHTML = '';
+        showTab('route');
+    };
+    showTab('map');
     tick();
     setInterval(tick, 5000);
 }

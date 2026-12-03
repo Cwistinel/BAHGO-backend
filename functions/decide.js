@@ -70,6 +70,7 @@ function decide(st, s, now, name) {
         events.push({ type: f.status, name, level: f.level, precip: f.precip });
         next.floodStatus = f.status;
         next.lastFloodEmail = now;
+        next.lastFloodEmailType = f.status;
       }
     }
   }

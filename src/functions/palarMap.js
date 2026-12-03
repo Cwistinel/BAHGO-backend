@@ -3,11 +3,14 @@ import { esc } from './escape';
 import { doc, setDoc, collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { LOCATION_LABEL, stationRows, statusText, levelText } from './stationText';
+import { listenToEvacCenters, addEvacCenters } from './evacCenters';
 
 export const stationLocations = {};
 
+// Also starts the evacuation sites listener, so both stop together on logout.
 export function listenToStationLocations() {
-    return onSnapshot(collection(db, 'station_locations'), (snap) => {
+    const stopEvac = listenToEvacCenters();
+    const stopLocations = onSnapshot(collection(db, 'station_locations'), (snap) => {
         snap.docChanges().forEach(change => {
             if (change.type === 'removed') delete stationLocations[change.doc.id];
             else stationLocations[change.doc.id] = change.doc.data();
@@ -22,6 +25,7 @@ export function listenToStationLocations() {
         });
         renderTaguigMaps();
     }, (err) => console.warn('station_locations listener error:', err));
+    return () => { stopLocations(); stopEvac(); };
 }
 
 const NOAH_PMTILES_URL = 'pmtiles://https://huggingface.co/datasets/bettergovph/project-noah-hazard-maps/resolve/main/PMTiles/noah_hazard_maps.pmtiles';
@@ -291,6 +295,43 @@ export async function savePalarLocation(stationId) {
     }
 }
 
+// Expand: the map box (tabs, route planner and map) grows into a large panel over the page, like the history chart.
+// Closes with the button, Esc, or a click outside it. Not browser full screen, which iPhones don't allow for a page.
+const svg = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const EXPAND_ICON = svg('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7');
+const COLLAPSE_ICON = svg('M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7');
+const HOME_ICON = svg('M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8');
+
+function addExpandControl(map) {
+    const section = map.getContainer().parentElement;
+    const box = document.createElement('div');
+    box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    box.innerHTML = '<button type="button" class="map-expand-btn"></button>';
+    const btn = box.firstChild;
+    section._setExpanded = (open) => {
+        section.classList.toggle('map-expanded', open);
+        btn.innerHTML = open ? COLLAPSE_ICON : EXPAND_ICON;
+        btn.title = open ? 'Close large map' : 'Expand map';
+        btn.setAttribute('aria-label', btn.title);
+        setTimeout(() => map.resize(), 50);
+    };
+    btn.onclick = () => section._setExpanded(!section.classList.contains('map-expanded'));
+    section._setExpanded(false);
+    map.addControl({ onAdd: () => box, onRemove() {} }, 'top-right');
+}
+
+// Capture phase, so an open pop-up window (site form, confirm box) closes first and the large map stays open.
+document.addEventListener('click', (e) => {
+    const section = document.querySelector('.map-expanded');
+    if (!section || section.contains(e.target) || document.querySelector('.modal.active')) return;
+    section._setExpanded(false);
+    e.stopPropagation();
+}, true);
+document.addEventListener('keydown', (e) => {
+    const section = document.querySelector('.map-expanded');
+    if (e.key === 'Escape' && section && !document.querySelector('.modal.active')) section._setExpanded(false);
+}, true);
+
 export function initTaguigMaps() {
     if (!window.maplibregl || !window.pmtiles) return;
     const initMap = (elementId, mapLat, mapLng, zoom) => {
@@ -304,7 +345,9 @@ export function initTaguigMaps() {
         addHazardLayers(map, true);
         map._stationMarkers = {};
         el._maplibre_map = map;
-        import('./routePlanner').then(({ initRoutePlanner }) => initRoutePlanner(map));
+        import('./routePlanner').then(({ initRoutePlanner }) => initRoutePlanner(map, elementId === 'superTaguigMap'));
+        addEvacCenters(map, elementId === 'superTaguigMap');
+        addExpandControl(map);
         setTimeout(() => map.resize(), 300);
         return map;
     };
@@ -324,6 +367,18 @@ export function initTaguigMaps() {
             });
         }
     };
+
+    // "Back to the sensors" button: returns the map to the same view it opens on (centred on the stations)
+    [window.taguigMap, window.superTaguigMap].forEach(map => map && map.addControl({
+        onAdd: () => {
+            const box = document.createElement('div');
+            box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+            box.innerHTML = `<button type="button" class="map-expand-btn" title="Back to the sensors" aria-label="Back to the sensors">${HOME_ICON}</button>`;
+            box.firstChild.onclick = () => fitMapToLocations(map);
+            return box;
+        },
+        onRemove() {}
+    }, 'top-right'));
 
     window.updateMapMarkers = (stations) => {
         [window.taguigMap, window.superTaguigMap].forEach(map => {

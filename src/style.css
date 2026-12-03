@@ -175,7 +175,7 @@ body { font-family: 'Poppins', sans-serif; background: #fff; overflow-x: hidden;
   .sidebar > div:last-child { display: flex; gap: 6px; margin-top: 0 !important; padding-bottom: 0 !important; }
   .side-nav { order: 3; width: 100%; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
   .nav-btn { width: auto; margin-bottom: 0; padding: 9px 14px; font-size: 0.85rem; white-space: nowrap; flex-shrink: 0; }
-  .content-area { margin: 0; border-radius: 24px 24px 0 0; padding: 16px; min-height: 0; }
+  .content-area { margin: 0; border-radius: 0; padding: 16px; min-height: 0; }
 
   .dash-header { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 20px; }
   .dash-header h1 { font-size: 1.15rem !important; }
@@ -353,3 +353,71 @@ body { font-family: 'Poppins', sans-serif; background: #fff; overflow-x: hidden;
 @media (max-width: 768px) {
   .modal .modal-content { border-width: 14px 6px 14px 0; padding: 8px 16px 8px 22px; }
 }
+
+/* Station details: history chart, and its larger "Expand" view over the station card (not browser full screen) */
+.hist-chart { height: 240px; margin-top: 10px; }
+#histBox.expanded { position: fixed; inset: 5vh 5vw; z-index: 20; background: #fff; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.55); }
+#histBox.expanded .hist-chart { flex: 1; height: auto; min-height: 0; }
+#histDates input { padding: 5px 8px; border: 1px solid var(--border-light); border-radius: 8px; font-family: inherit; }
+
+/* Pop-up title bar (name and close button) stays at the top while the card scrolls */
+.modal .modal-content { padding-top: 0; }
+.modal .modal-header { position: sticky; top: 0; z-index: 5; background: #fff; padding-top: 20px; padding-bottom: 10px; margin-bottom: 15px; }
+@media (max-width: 768px) {
+  .modal .modal-header { padding-top: 8px; }
+}
+
+/* Small icon buttons (chart Download CSV / Expand) with a hint under them on hover or keyboard focus.
+   The hint text is the button's aria-label, so screen readers read the same words. */
+.icon-btn { position: relative; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid var(--border-light); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.icon-btn:hover, .icon-btn:focus-visible { color: var(--primary-blue); border-color: var(--primary-blue); }
+.icon-btn:hover::after, .icon-btn:focus-visible::after { content: attr(aria-label); position: absolute; top: calc(100% + 6px); right: 0; z-index: 6; background: #1E293B; color: #fff; font-size: 0.75rem; font-family: 'Poppins', sans-serif; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; }
+
+/* Detailed list: click a column header to sort (arrow shows the direction) */
+.data-table th[data-sort] { cursor: pointer; user-select: none; }
+.data-table th[data-sort]:hover { color: var(--text-main); }
+.data-table th[data-dir="asc"]::after { content: ' ▲'; }
+.data-table th[data-dir="desc"]::after { content: ' ▼'; }
+
+/* Phone menu: the page buttons, Settings and Logout fold into a burger button at the top right */
+.burger-btn { display: none; background: none; border: 1px solid var(--border-light); border-radius: 10px; width: 40px; height: 40px; font-size: 1.3rem; color: var(--text-main); cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; }
+@media (max-width: 768px) {
+  .burger-btn { display: inline-flex; }
+  .sidebar .side-nav, .sidebar > div:last-child { display: none; }
+  .sidebar.menu-open .side-nav, .sidebar.menu-open > div:last-child { display: flex; flex-direction: column; width: 100%; gap: 4px; overflow: visible; }
+  .sidebar.menu-open .side-nav { order: 3; padding-top: 6px; border-top: 1px solid var(--border-light); }
+  .sidebar.menu-open > div:last-child { order: 4; }
+  .sidebar.menu-open .nav-btn { width: 100%; }
+}
+
+/* Map page: Map / Route Planner tabs */
+.map-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.map-tabs button { padding: 6px 14px; font-size: 0.8rem; }
+
+/* Evacuation sites: round pins (house = Evacuation Center, flag = Designated), green pulsing when Open, grey on Standby */
+.evac-pin { width: 42px; height: 42px; border-radius: 50%; background: #94A3B8; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; }
+.evac-pin.open { background: #22C55E; animation: dotPulseGreen 2.4s infinite; }
+.evac-pin.moving { outline: 3px dashed #2563EB; outline-offset: 2px; }
+.evac-legend { position: absolute; left: 10px; bottom: 10px; z-index: 2; background: #fff; padding: 8px 10px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); font-size: 0.72rem; display: flex; flex-direction: column; gap: 4px; }
+.evac-legend span { display: flex; align-items: center; gap: 4px; }
+.evac-legend .evac-pin { display: inline-flex; width: 18px; height: 18px; font-size: 10px; border-width: 1px; font-style: normal; animation: none; cursor: default; }
+.evac-meta { color: #64748B; font-size: 0.72rem; margin-top: 4px; }
+.evac-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.evac-actions button { padding: 5px 9px; border: 1px solid #BFDBFE; background: #EFF6FF; color: #1D4ED8; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.75rem; }
+.evac-actions [data-evac="remove"] { border-color: #FCA5A5; background: #FEF2F2; color: #B91C1C; }
+.maplibregl-ctrl-group button.evac-add { width: auto; padding: 0 10px; font-family: inherit; font-size: 0.78rem; font-weight: 600; color: #1D4ED8; }
+.field select { width: 100%; padding: 14px; border: 1px solid var(--border-light); border-radius: 12px; background: var(--bg-input); color: var(--text-main); font-family: 'Poppins', sans-serif; }
+
+/* Edge arrows pointing to off-screen evacuation centers (round icon with a pointer on the side facing the site) */
+.evac-arrows { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }   /* under the map buttons and legend */
+.evac-arrow { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #94A3B8; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); font-size: 17px; display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto; padding: 0; }
+.evac-arrow.open { background: #22C55E; }
+.evac-arrow i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-left: 10px solid #1E293B; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.evac-arrow:hover { transform: scale(1.1); }
+
+/* Expanded map: the whole map box (tabs, route planner, map) as a large panel over the page */
+.page-content:has(.map-expanded) { container-type: normal; }   /* a size container would trap the fixed panel inside the page */
+.map-expanded { position: fixed; inset: 3vh 3vw; z-index: 900; margin: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.55); }
+.map-expanded > .route-planner { max-height: 40%; overflow-y: auto; flex-shrink: 0; }
+.map-expanded > .maplibregl-map { flex: 1; height: auto !important; min-height: 0; }
+.map-expand-btn { display: flex; align-items: center; justify-content: center; color: #1E293B; }

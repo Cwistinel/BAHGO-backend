@@ -6,6 +6,11 @@ import { serverNow } from './serverClock';
 /** One place name for the whole dashboard. Change it here only. */
 export const LOCATION_LABEL = 'Palar Village, Taguig';
 
+// Flood levels, same as the BahGo app (SensorTracker.kt): Warning above 30 cm, Critical above 60 cm.
+// Kept here (no Firebase imports) so text helpers and their tests can use them; stationsData re-exports them.
+export const WARN_LEVEL_CM = 30;
+export const CRIT_LEVEL_CM = 60;
+
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const RISK_WORD = { safe: 'Low', warning: 'Warning', critical: 'Critical' };
 
@@ -65,6 +70,22 @@ export function timeText(s) {
 /** "45.2 cm", or "--" when there's no valid reading yet. */
 export function levelText(s) {
     return s.level === null || s.level === undefined ? '--' : s.level + ' cm';
+}
+
+/** How far the water is from the next flood level, e.g. "12.4 cm below Critical (60 cm)". */
+export function nextLevelText(s) {
+    const level = s.level;
+    if (level === null || level === undefined) return '--';
+    if (level > CRIT_LEVEL_CM) return `${(level - CRIT_LEVEL_CM).toFixed(1)} cm above Critical (${CRIT_LEVEL_CM} cm)`;
+    if (level > WARN_LEVEL_CM) return `${(CRIT_LEVEL_CM - level).toFixed(1)} cm below Critical (${CRIT_LEVEL_CM} cm)`;
+    return `${(WARN_LEVEL_CM - level).toFixed(1)} cm below Warning (${WARN_LEVEL_CM} cm)`;
+}
+
+const SENSOR_SHORT = { ok: 'OK', max: 'Water at sensor', no_echo: 'No echo', error: 'Check sensor' };
+/** The device's own sensor check (Reading_Status), short; "--" while the device is offline (its last check is stale). */
+export function sensorText(s) {
+    if (!isReporting(s)) return '--';
+    return SENSOR_SHORT[s.raw?.Reading_Status] || 'Not reported';
 }
 
 /** The rows every station view shows, in the same order. */

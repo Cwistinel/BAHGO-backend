@@ -7,11 +7,11 @@ import { renderStations, renderTable, updateCounts } from './stationsRender';
 import { renderTaguigMaps, stationLocations, listenToStationLocations } from './palarMap';
 import { recordReading, forecastLevel, riskScore, scoreStatus, levelTrend } from './floodModel';
 import { serverNow, setServerOffset } from './serverClock';
+import { WARN_LEVEL_CM, CRIT_LEVEL_CM } from './stationText';
 
 // Same as the BahGo app (SensorTracker.kt): 37" mount, Warning above 30 cm, Critical above 60 cm.
 export const SENSOR_MOUNT_HEIGHT_CM = 94;
-export const WARN_LEVEL_CM = 30;
-export const CRIT_LEVEL_CM = 60;
+export { WARN_LEVEL_CM, CRIT_LEVEL_CM };   // defined in stationText (no Firebase imports) so its tests can use them
 export const OFFLINE_AFTER_SEC = 120;
 const REFRESH_MS = 30 * 1000;   // re-check ages and offline status even when no new data arrives
 
@@ -88,6 +88,7 @@ export function loadStations() {
                     reporting: reporting,
                     lastKnownStatus: levelStatus,
                     sensorError: sensorError,
+                    raw: s,   // the record exactly as the ESP32 sent it (Distance_cm, Rain_Value, Reading_Status)
                     forecastCm: forecastCm === null ? null : Math.round(forecastCm * 10) / 10,
                     forecastStatus: forecastCm === null ? null : forecastCm > CRIT_LEVEL_CM ? 'critical' : forecastCm > WARN_LEVEL_CM ? 'warning' : 'safe',
                     riskStatus: score === null ? null : scoreStatus(score),

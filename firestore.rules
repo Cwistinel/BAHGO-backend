@@ -27,5 +27,24 @@ service cloud.firestore {
       allow read: if isStaff();
       allow write: if isSuper();
     }
+
+    // Evacuation sites on the map: staff can see them, only Super Users can add, change or remove them
+    match /evacuation_centers/{id} {
+      allow read: if isStaff();
+      allow create, update: if isSuper()
+        && request.resource.data.kind in ['permanent', 'temporary']
+        && request.resource.data.status in ['open', 'standby'];
+      allow delete: if isSuper();
+    }
+
+    // Saved readings and alert times, written only by the checkStations function
+    match /readings/{id} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+    match /alert_state/{id} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
   }
 }
