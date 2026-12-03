@@ -419,5 +419,7 @@ body { font-family: 'Poppins', sans-serif; background: #fff; overflow-x: hidden;
 .page-content:has(.map-expanded) { container-type: normal; }   /* a size container would trap the fixed panel inside the page */
 .map-expanded { position: fixed; inset: 3vh 3vw; z-index: 900; margin: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.55); }
 .map-expanded > .route-planner { max-height: 40%; overflow-y: auto; flex-shrink: 0; }
+/* In the Route Planner, Expand enlarges the map only: the From/To boxes and the tabs step aside (the route line stays) */
+.map-expanded > .map-tabs, .map-expanded > .route-planner:has([data-rp]) { display: none !important; }
 .map-expanded > .maplibregl-map { flex: 1; height: auto !important; min-height: 0; }
 .map-expand-btn { display: flex; align-items: center; justify-content: center; color: #1E293B; }
